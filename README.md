@@ -4,7 +4,7 @@
 
 **바로 플레이:** https://pyokiyoung-oss.github.io/seongsan-kickboard-run/
 
-`index.html` 파일 하나로 돌아가요. 브라우저로 열면 바로 플레이할 수 있어요. Three.js는 CDN에서 불러와요.
+`index.html`과 `vendor/three/` 폴더만 있으면 돌아가요. 3D 라이브러리 Three.js r147(MIT 라이선스)은 `vendor/three/`에 같이 들어 있어서 외부 CDN 없이 실행돼요. 로컬에서는 아무 정적 서버로 폴더를 열면 돼요.
 
 ## 조작
 
