@@ -2,6 +2,8 @@
 
 비 오는 밤, 성산대교를 전동 킥보드로 역주행하며 정면에서 달려오는 차들을 피하는 3D 브라우저 게임이에요.
 
+**바로 플레이:** https://pyokiyoung-oss.github.io/seongsan-kickboard-run/
+
 `index.html` 파일 하나로 돌아가요. 브라우저로 열면 바로 플레이할 수 있어요. Three.js는 CDN에서 불러와요.
 
 ## 조작
