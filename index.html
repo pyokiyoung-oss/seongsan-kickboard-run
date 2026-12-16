@@ -107,9 +107,9 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
   <div><h3>점프와 슈퍼점프</h3><p>라바콘, 떨어진 상자, 공사 바리케이드는 <b>스페이스바</b>로 넘어요. 노란 점프대를 타면 백플립 슈퍼점프로 버스도 넘어갑니다.</p></div>
   <div><h3>충격파와 무적 돌진</h3><p>슈퍼점프 착지 순간 충격파가 주변 차를 옆으로 날려버려요. 공중에서 <b>스페이스</b>를 한 번 더 누르면 내려찍기로 더 넓게 터지고, 착지 후 잠깐은 부딪히는 차마다 튕겨 나가요. 한 대에 +500, 한강에 빠뜨리면 +250 더.</p></div>
   <div><h3>역주행 · 젖은 노면</h3><p>차들이 정면에서 시속 200km 넘는 상대 속도로 달려와요. 물웅덩이를 밟으면 꼬리가 크게 휘청이며 드리프트하는데, 반대로 조향해 버티면 드리프트 회복 +150.</p></div>
-  <div><h3>돌발 이벤트</h3><p>경찰차 추격, 트럭 낙하물, 한강 돌풍, 도로 공사, 폭우, 정체 구간, 배달 오토바이 떼, 불꽃축제(점수 2배)가 예고 없이 터져요.</p></div>
+  <div><h3>돌발 이벤트</h3><p>경찰차 추격, 트럭 낙하물, 한강 돌풍, 도로 공사, 폭우, 정체 구간, 배달 오토바이 떼, 불꽃축제(점수 2배)가 예고 없이 터져요. 숨 고르기 → 평상 → <b>러시</b>(차가 몰려오고 점수 x1.5) 구간이 반복되고, 이벤트는 평상 구간에서만 나와요.</p></div>
   <div><h3>생명 늘리기</h3><p>하트는 최대 5개. 배터리가 가득 찬 상태에서 더 충전하면 초과 충전 게이지가 쌓이고, 100%가 되면 하트 +1. 두근거리는 하트 아이템을 먹어도 +1, 차를 10대 날릴 때마다 +1. 하트가 가득이면 +1000점.</p></div>
-  <div><h3>점수</h3><p>차를 아슬하게 스치면 콤보, 차 위로 날면 +300, 테일휩 +200, 백플립 +1000. 다리 1,410m를 건널 때마다 +1000. 최고 기록 <b id="bestTxt">0</b></p></div>
+  <div><h3>점수</h3><p>차를 아슬하게 스치면 콤보(부스트 중엔 2배), 차 위로 날면 +300, 테일휩 +200, 백플립 +1000. 다리 1,410m를 건널 때마다 +1000. 최고 기록 <b id="bestTxt">0</b></p></div>
 </section>
 <script src="vendor/three/build/three.min.js"></script>
 <script src="vendor/three/examples/js/shaders/CopyShader.js"></script>
@@ -586,7 +586,7 @@ function mn(t,dur,type,f,vol){const c=A.ctx,s=c.createBufferSource();s.buffer=A.
 function pad(t,ch,dur){const c=A.ctx;for(const m of ch)for(const d of [-7,7]){const o=c.createOscillator(),fl=c.createBiquadFilter(),g=c.createGain();o.type='sawtooth';o.frequency.value=mf(m);o.detune.value=d;fl.type='lowpass';fl.frequency.value=900;
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.011,t+.5);g.gain.setValueAtTime(.011,t+dur-.4);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(fl).connect(g).connect(A.mus);o.start(t);o.stop(t+dur+.05)}}
 function playStep(s,t){
-  const st=s&15,ch=PROG[s>>4],run=mode==='run'&&S&&!S.dead,hot=run&&(S.speed>50||S.boostA>.3||S.fest>0||S.superA>.2||S.combo>=3);
+  const st=s&15,ch=PROG[s>>4],run=mode==='run'&&S&&!S.dead,hot=run&&(S.pace==='rush'||S.speed>50||S.boostA>.3||S.fest>0||S.superA>.2||S.combo>=3);
   if(st===0)pad(t,ch,60/BPM*4);
   if(st%2===0)mt(t,mf(ch[0]-24+(st%8===6?12:0)),.22,'sawtooth',run?.13:.08,A.mus,undefined,run?1100:600);
   if(!run){if(st%4===2)mn(t,.04,'highpass',8000,.025);return}
@@ -644,7 +644,7 @@ function reset(){
   S={t:0,pz:0,ppz:0,px:1.75,vx:0,py:0,vy:0,air:false,airT:0,airDur:1,trick:null,onRamp:null,base:VMIN,speed:VMIN,boostA:0,superT:0,superA:0,camOut:0,
      dist:0,bonus:0,hearts:3,inv:0,bat:100,combo:0,comboT:0,near:0,flights:0,tricks:0,lap:0,slip:0,slipOK:false,yawV:0,shake:0,slow:0,yaw:0,lean:0,crouch:0,land:0,hurt:0,
      spawnD:20,oncT:.2,pudD:40,itemD:60,obsD:200,rampD:rnd(500,700),ltT:rnd(6,12),lt:0,evT:9,ev:null,evLeft:0,wind:0,storm:0,fest:0,
-     autoLane:2,dead:0,over:0,spinY:0,gantryN:0,wrecked:0,dive:false,fk:0,fkRate:1,bf:0,ringT:0};
+     autoLane:2,dead:0,over:0,pace:'cruise',paceT:8,paceK:1,spinY:0,gantryN:0,wrecked:0,dive:false,fk:0,fkRate:1,bf:0,ringT:0};
   for(let i=0;i<NS;i++)spans[i].position.z=40-i*L;
   for(let z=-90;z>-AH;z-=22){const occ=new Set(cars.filter(c=>Math.abs(c.z-z)<20).map(c=>c.lane));const free=[0,1,2,3].filter(l=>!occ.has(l)&&!(l===2&&z>-200));const kind=pick(BAG);if(free.length&&kind!=='police')spawnCar(kind,pick(free),z,carV(kind))}
   for(let z=-60;z>-AH;z-=45)spawnOncoming(z);
@@ -664,7 +664,7 @@ function spawnTraffic(){
   if(occ.size>=3)return;const free=[0,1,2,3].filter(l=>!occ.has(l)&&!ramps.some(r=>r.lane===l&&!r.used&&r.z>z));if(!free.length)return;
   let kind=pick(BAG);if(kind==='police')kind='sedan';
   const big=/bus|truck|mixer/.test(kind);
-  spawnCar(kind,pick(free),z,carV(kind),{lcd:Math.random()<.22+S.lap*.07&&!big?rnd(70,170):0,weave:kind==='moto'})}
+  spawnCar(kind,pick(free),z,carV(kind),{lcd:Math.random()<(arrivePace()==='rush'?.45:arrivePace()==='cruise'?0:.22+S.lap*.06)&&!big?rnd(2.2,3.8):0,weave:kind==='moto'})}
 // the other carriageway now flows the same way as the player (-z)
 function spawnOncoming(z=S.pz-AH){const lane=Math.random()*4|0;if(cars.some(c=>c.onc&&c.lane===lane&&Math.abs(c.z-z)<25))return;
   let kind=pick(BAG);if(kind==='police'||kind==='moto')kind='sedan';const o=getVehicle(kind),s=KINDS[kind];
@@ -689,7 +689,7 @@ const EVENTS={
    for(let l=0;l<4;l++){if(l===open){for(let k=0;k<5;k++)addObs('cone',LX[l]+rnd(-.5,.5),z+20-k*14);continue}
      spawnCar(pick(['bus','truck','mixer','van','suv','redbus']),l,z-4,0,{jam:true});spawnCar(pick(['sedan','suv','taxi','compact']),l,z-24,0,{jam:true})}
    const rl=[0,1,2,3].filter(l=>l!==open);for(const l of rl.sort(()=>Math.random()-.5).slice(0,2))spawnRamp(l,z+45);return 10}},
- moto:{name:'배달 오토바이 떼 돌진!',start(){for(let i=0;i<6;i++)spawnCar('moto',Math.random()*4|0,S.pz-AH-i*16,rnd(12,18),{weave:true,lcd:rnd(60,160)});return 9}}
+ moto:{name:'배달 오토바이 떼 돌진!',start(){for(let i=0;i<6;i++)spawnCar('moto',Math.random()*4|0,S.pz-AH-i*16,rnd(12,18),{weave:true,lcd:rnd(1.9,3.4)});return 9}}
 };
 function startEvent(){const keys=Object.keys(EVENTS).filter(k=>k!==S.lastEv);const k=pick(keys);S.lastEv=k;S.ev=k;S.evLeft=EVENTS[k].start();
   const e=$('event');e.textContent=EVENTS[k].name;e.classList.remove('on');void e.offsetWidth;e.classList.add('on');SFX.alarm();pop(EVENTS[k].name,'s r')}
@@ -727,7 +727,19 @@ function land(){
   else if(S.trick==='whip'){S.bonus+=200*mult();S.tricks++;pop('테일휩 +'+(200*mult()),'s y');if(S.airDur>.8)SFX.cheer(.6)}
   S.trick=null;deckPivot.rotation.y=0;flip.rotation.x=0;
 }
-const mult=()=>S.fest>0?2:1;
+const mult=()=>(S.fest>0?2:1)*(S.pace==='rush'?1.5:1);
+// ---------- pacing ----------
+const PACE={cruise:{dur:8,spd:.9,dens:1.9},build:{dur:15,spd:1,dens:1},rush:{dur:9,spd:1.12,dens:.62}};
+function paceBanner(t){const e=$('event');e.textContent=t;e.classList.remove('on');void e.offsetWidth;e.classList.add('on');setTimeout(()=>{if(!S.evLeft||S.evLeft<=0)e.classList.remove('on')},2600)}
+// cars spawn ~5 s before they reach you, so pick density for the phase that will be on when they arrive
+const NEXTP={cruise:'build',build:'rush',rush:'cruise'};
+function arrivePace(){return S.paceT<AH/(S.speed+12)&&!(S.pace==='build'&&S.evLeft>0)?NEXTP[S.pace]:S.pace}
+function nextPace(){
+  const from=S.pace;S.pace=from==='cruise'?'build':from==='build'?'rush':'cruise';S.paceT=PACE[S.pace].dur;
+  if(S.pace==='rush'){paceBanner('러시 구간! 점수 x1.5');pop('러시!!','big y');SFX.alarm();SFX.cheer(1);
+    const l=[0,1,2,3].filter(l=>laneFree(l,S.pz-AH,90));if(l.length&&Math.random()<.6)spawnRamp(pick(l))}
+  else if(S.pace==='cruise'){const p=500*(S.fest>0?2:1);S.bonus+=p;paceBanner('숨 고르기 구간');pop('러시 돌파! +'+p,'y');SFX.fanfare()}
+  else{S.evT=rnd(2.5,6)}}
 // ---------- life extension ----------
 const HMAX=5;
 function gainHeart(msg){
@@ -803,10 +815,12 @@ function gameOver(reason,type){
   if(S.dead)return;S.dead=1;mode='over';startDeath(type);
   const score=Math.floor(S.dist)+S.bonus,nb=score>best;
   if(nb){best=score;$('bestTxt').textContent=best.toLocaleString();try{localStorage.setItem('ssk3-best',best)}catch(e){}}
-  setTimeout(()=>{showCard(`<h2>${reason}</h2><div class="big">${score.toLocaleString()}</div><p>${nb?'새 최고 기록!':'최고 기록 '+best.toLocaleString()}</p>
+  const show=()=>{if(S.cardShown)return;S.cardShown=true;clearTimeout(S.cardTO);showCard(`<h2>${reason}</h2><div class="big">${score.toLocaleString()}</div><p>${nb?'새 최고 기록!':'최고 기록 '+best.toLocaleString()}</p>
   <div class="stats"><div>달린 거리<b>${Math.floor(S.dist).toLocaleString()}m</b></div><div>다리 횡단<b>${S.lap}회</b></div><div>아슬아슬<b>${S.near}번</b></div><div>트릭<b>${S.tricks}번</b></div><div>날려버린 차<b>${S.wrecked}대</b></div><div>차 위 비행<b>${S.flights}번</b></div></div>
-  <button id="go" type="button">다시 달리기</button>`);$('hud').hidden=true},type==='flat'?5600:3000);
+  <button id="go" type="button">다시 달리기</button>`);$('hud').hidden=true};S.showOver=show;S.cardTO=setTimeout(show,type==='flat'?5600:3000);
 }
+// a key or tap during the death scene jumps straight to the result card
+function skipDeath(){if(mode==='over'&&S.showOver&&!S.cardShown&&S.dth&&S.dth.t>.4){S.showOver();return true}return false}
 
 function update(dt){
   const real=dt;
@@ -818,14 +832,17 @@ function update(dt){
   S.boostA=damp(S.boostA,boostIn?1:0,5,dt);
   S.superT=Math.max(0,S.superT-dt);S.superA=damp(S.superA,S.superT>0?1:0,4,dt);
   S.base=run?Math.min(VMAX,VMIN+S.dist*.0055):S.dead?Math.max(0,S.base-(S.dth&&S.dth.type==='flat'?Math.max(12,S.base*.9):40)*dt):26;
-  S.speed=S.base*(1+.35*S.boostA+.5*S.superA);
+  S.paceK=damp(S.paceK,run?PACE[S.pace].spd:1,.8,dt);
+  S.speed=S.base*S.paceK*(1+.35*S.boostA+.5*S.superA);
   S.ppz=S.pz;S.pz-=S.speed*dt;if(run)S.dist+=S.speed*dt;
   const zLo=S.pz,zHi=S.ppz; // swept z range the player covered this frame
   if(run){S.bat-=dt*(.9+S.lap*.15+(boostIn?7:0));if(S.bat<=0){S.bat=0;gameOver('배터리 방전!','flat')}}
   // events
   if(run){
     if(S.evLeft>0){S.evLeft-=dt;if(S.evLeft<=0){S.ev=null;$('event').classList.remove('on')}}
-    else if((S.evT-=dt)<=0){S.evT=rnd(13,22);startEvent()}
+    else if(S.pace==='build'&&(S.evT-=dt)<=0){S.evT=99;startEvent()}
+    // a rush never starts while an event is still running
+    if((S.paceT-=dt)<=0&&!(S.pace==='build'&&S.evLeft>0))nextPace();
   }
   S.storm=Math.max(0,S.storm-dt);S.fest=Math.max(0,S.fest-dt);
   const windOn=S.ev==='wind'&&S.evLeft>0;S.wind=damp(S.wind,windOn?S.windDir*(5+3*Math.sin(S.t*2.3)):0,2,dt);
@@ -870,12 +887,12 @@ function update(dt){
   // spawns
   // spawns are paced by distance travelled, so density keeps up with the higher speed
   const mv=S.speed*dt;
-  if((S.spawnD-=mv)<=0){S.spawnD=Math.max(17,30-S.dist/450)*rnd(.7,1.3);if(S.ev!=='jam'||S.evLeft<4)spawnTraffic()}
+  if((S.spawnD-=mv)<=0){S.spawnD=Math.max(17,30-S.dist/450)*rnd(.7,1.3)*PACE[arrivePace()].dens;if(S.ev!=='jam'||S.evLeft<4)spawnTraffic()}
   if((S.oncT-=dt)<=0){S.oncT=rnd(.3,.8);spawnOncoming()}
   if((S.pudD-=mv)<=0){S.pudD=rnd(45,100)*(S.storm>0?.5:1);spawnPuddle()}
   if(run){
-    if((S.itemD-=mv)<=0){S.itemD=rnd(80,140);const lane=Math.random()*4|0;if(laneFree(lane,S.pz-AH,30))spawnItem(S.hearts<HMAX&&Math.random()<(S.hearts<=1?.3:.14)?'heart':S.bat<70||Math.random()<.55?'bat':'star',lane)}
-    if(S.dist>300&&(S.obsD-=mv)<=0){S.obsD=rnd(100,200)-Math.min(45,S.lap*10);spawnObstacle()}
+    if((S.itemD-=mv)<=0){S.itemD=rnd(80,140)*(S.pace==='cruise'?.55:1);const lane=Math.random()*4|0;if(laneFree(lane,S.pz-AH,30))spawnItem(S.hearts<HMAX&&Math.random()<(S.hearts<=1?.3:.14)?'heart':S.bat<70||Math.random()<.55?'bat':'star',lane)}
+    if(S.dist>300&&S.pace!=='cruise'&&(S.obsD-=mv)<=0){S.obsD=rnd(100,200)-Math.min(45,S.lap*10);spawnObstacle()}
     if((S.rampD-=mv)<=0){S.rampD=rnd(650,1000);const l=[0,1,2,3].filter(l=>laneFree(l,S.pz-AH,90));if(l.length){const lane=pick(l);spawnRamp(lane);for(let k=1;k<4;k++)spawnItem('star',lane,S.pz-AH-20-k*28)}}
   }
 
@@ -904,9 +921,9 @@ function update(dt){
       // after a game over, oncoming cars brake to a halt before the fallen rider instead of driving through
       if(S.dead&&Math.abs(c.x-S.px)<3.2&&S.pz-c.z>0&&S.pz-c.z<55)c.v=Math.max(0,c.v-30*dt);
       c.z+=c.v*dt;
-      if(c.lcd&&c.lcd<900&&S.pz-c.z<c.lcd&&!c.blink&&c.tx==null){c.lcd=0;
+      if(c.lcd&&c.lcd<900&&S.pz-c.z>0&&(S.pz-c.z)/(S.speed+c.v+.1)<c.lcd&&!c.blink&&c.tx==null){c.lcd=0;
         const opt=[c.lane-1,c.lane+1].filter(l=>l>=0&&l<4&&!cars.some(o=>o!==c&&!o.onc&&o.lane===l&&Math.abs(o.z-c.z)<(o.l+c.l)/2+9)&&!ramps.some(r=>r.lane===l&&r.z>c.z-10&&r.z<c.z+60));
-        if(opt.length){const l=pick(opt);c.dir=l>c.lane?1:-1;c.nl=l;c.blink=c.weave?.2:1}}
+        if(opt.length){const l=pick(opt);c.dir=l>c.lane?1:-1;c.nl=l;c.blink=c.weave?.25:.8}}
       if(c.blink>0){c.blink-=dt;if(c.blink<=0){c.blink=0;c.lane=c.nl;c.tx=LX[c.nl]}}
       if(c.tx!=null){const d=c.tx-c.x,stp=(c.weave?5:3.2)*dt;if(Math.abs(d)<=stp){c.x=c.tx;c.tx=null;c.dir=0}else c.x+=Math.sign(d)*stp}
       if(c.dropper>0){c.dropper-=dt;if((c.dropT-=dt)<=0){c.dropT=rnd(.2,.4);addObs(Math.random()<.7?'box':'tire',c.x+rnd(-.5,.5),c.z-c.l/2-.4,{y:2,vx:rnd(-1.5,1.5),vy:rnd(1,3),vz:c.v*.5});SFX.scrape()}}
@@ -933,7 +950,7 @@ function update(dt){
         if(smash){if(S.py<c.h+.3){blowCar(c,S.px,1.1);S.shake=Math.max(S.shake,.8);continue}}else if(S.py<c.h-.15)hit(c.chase?'경찰차와 쾅!':'쾅!',c.x)}
       if(!c.passed&&c.z-c.l/2>S.pz+.7){c.passed=true;
         if(S.py>=c.h-.15&&dx<c.w/2+.6){S.flights++;S.bonus+=300*mult();pop('차 위로 날았다! +'+300*mult(),'y');SFX.cheer(.8)}
-        else{const gap=dx-(c.w/2+.32);if(gap>=0&&gap<1.05&&S.inv<=0){S.near++;S.combo++;S.comboT=3.5;const pts=100*S.combo*mult();S.bonus+=pts;pop(`아슬아슬! x${S.combo}`,S.combo>=3?'y':'');SFX.whoosh();if(Math.random()<.4)SFX.horn();
+        else{const gap=dx-(c.w/2+.32);if(gap>=0&&gap<1.05&&S.inv<=0){S.near++;S.combo++;S.comboT=3.5;const bx=S.boostA>.5?2:1,pts=100*S.combo*mult()*bx;S.bonus+=pts;pop(bx>1?`부스트 아슬아슬! x${S.combo} +${pts}`:`아슬아슬! x${S.combo}`,S.combo>=3||bx>1?'y':'');SFX.whoosh();if(Math.random()<.4)SFX.horn();
           if(S.combo>=2)S.slow=reduce?0:.22;if(S.combo>=3)SFX.cheer(Math.min(2,.4+S.combo*.2));if(S.combo%5===0){pop('미쳤다!! 콤보 '+S.combo,'big y');fireworkShow(3)}}}
       }
       if(c.chase&&c.z>S.pz&&c.z-S.pz<14&&Math.random()<dt*1.5)SFX.horn();
@@ -993,7 +1010,7 @@ function update(dt){
   let fl=0;if(S.lt>0){S.lt-=real;const t=S.lt;fl=t>.55?1:t>.45?.15:t>.35?.8:t/.35*.4}
   $('flash').style.opacity=(Math.max(fl*.55,S.bf*.3)).toFixed(3);hemi.intensity=1+fl*6;
   $('hurt').style.opacity=S.hurt.toFixed(3);
-  scene.fog.density=damp(scene.fog.density,S.storm>0?.0145:FOG0,1.5,dt);
+  scene.fog.density=damp(scene.fog.density,S.storm>0?.0085:FOG0,1.5,dt);
   PS.update(dt,true);PT.update(dt,true);PF.update(dt,false);
   // gantry
   const gz=-(Math.floor((-S.pz+250)/700)*700+450);gantry.position.z=gz;const sm=S.lap%2?M.signB:M.signA;signM1.material=sm;signM2.material=sm;
@@ -1066,6 +1083,7 @@ function pause(){if(mode!=='run')return;mode='pause';showCard(`<h2>잠깐 멈춤
 const K={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ShiftLeft:'b',ShiftRight:'b',ArrowUp:'b',KeyW:'b'};
 addEventListener('keydown',e=>{
   if(K[e.code]){keys[K[e.code]]=true;e.preventDefault();return}
+  if((e.code==='Space'||e.code==='Enter')&&skipDeath()){e.preventDefault();return}
   if(e.code==='Space'){if(mode==='run'){e.preventDefault();doJump()}else if(!ov.hidden&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();start()}return}
   if(e.code==='KeyP'||e.code==='Escape'){mode==='run'?pause():mode==='pause'&&start()}
   if(e.code==='Enter'&&mode!=='run'&&document.activeElement.tagName!=='BUTTON')start();
@@ -1075,7 +1093,7 @@ addEventListener('blur',()=>{keys.l=keys.r=keys.b=false;touchSteer=0;touchBoost=
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 const steerPtrs=new Map();
 const recalcSteer=()=>{let s=0;for(const v of steerPtrs.values())s+=v;touchSteer=clamp(s,-1,1)};
-glc.addEventListener('pointerdown',e=>{if(mode!=='run')return;const r=stage.getBoundingClientRect();steerPtrs.set(e.pointerId,e.clientX-r.left<r.width/2?-1:1);recalcSteer();try{glc.setPointerCapture(e.pointerId)}catch(_){}});
+glc.addEventListener('pointerdown',e=>{if(skipDeath())return;if(mode!=='run')return;const r=stage.getBoundingClientRect();steerPtrs.set(e.pointerId,e.clientX-r.left<r.width/2?-1:1);recalcSteer();try{glc.setPointerCapture(e.pointerId)}catch(_){}});
 glc.addEventListener('pointermove',e=>{if(!steerPtrs.has(e.pointerId))return;const r=stage.getBoundingClientRect();steerPtrs.set(e.pointerId,e.clientX-r.left<r.width/2?-1:1);recalcSteer()});
 const endP=e=>{steerPtrs.delete(e.pointerId);recalcSteer()};glc.addEventListener('pointerup',endP);glc.addEventListener('pointercancel',endP);
 $('jumpB').addEventListener('pointerdown',e=>{e.preventDefault();doJump()});
