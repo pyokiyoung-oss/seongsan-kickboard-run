@@ -393,9 +393,31 @@ function pose(crouch,lift,flare){
     const el=ik(sh,gr,.31,.31,new V(s*.7,-.4,.4).normalize());
     seg(s<0?R.uaL:R.uaR,sh,el);seg(s<0?R.faL:R.faR,el,gr);(s<0?R.elL:R.elR).position.copy(el);(s<0?R.hdL:R.hdR).position.copy(gr);
   }
-  R.head.rotation.x=-lean*.7;
+  R.head.rotation.x=-lean*.7;R.head.rotation.y=0;
 }
 pose(0,0,false);
+// rider hangs off a pivot at hip height so it can leave the scooter and tumble about its middle
+const RIDER_PIV=.9,riderG=new T.Group(),riderIn=new T.Group();riderG.position.y=RIDER_PIV;riderIn.position.y=-RIDER_PIV;riderG.add(riderIn);body.add(riderG);
+for(const k in R)if(R[k].parent===body)riderIn.add(R[k]);
+function mountRider(){body.add(riderG);riderG.position.set(0,RIDER_PIV,0);riderG.rotation.set(0,0,0);R.head.rotation.y=0}
+// standing on the road (k=0) -> sitting slumped on the road (k=1); act: 'pound' fists on the road, 'head' hands on helmet
+function groundPose(k,t,act){
+  const L=(a,b)=>a+(b-a)*k,LV=(a,b)=>new V(L(a[0],b[0]),L(a[1],b[1]),L(a[2],b[2]));
+  const pel=LV([0,.92,.04],[0,.16,.1]);R.hip.position.copy(pel);
+  const fL=LV([-.11,.04,-.04],[-.16,.05,-.6]),fR=LV([.11,.04,.03],[.16,.05,-.54]);
+  const hL=new V(-.1,pel.y,pel.z),hR=new V(.1,pel.y,pel.z),bend=new V(0,L(.15,1),L(-1,-.15)).normalize();
+  const kL=ik(hL,fL,.46,.46,bend),kR=ik(hR,fR,.46,.46,bend);
+  seg(R.thL,hL,kL);seg(R.shL,kL,fL);seg(R.thR,hR,kR);seg(R.shR,kR,fR);R.knL.position.copy(kL);R.knR.position.copy(kR);
+  R.ftL.position.set(fL.x,fL.y,fL.z-.04);R.ftR.position.set(fR.x,fR.y,fR.z-.04);R.ftR.rotation.y=0;
+  const lean=L(-.08,act==='pound'?-.9:-.6);R.torso.position.set(0,pel.y+.04,pel.z);R.torso.rotation.x=lean;
+  const ax=new V(1,0,0),top=new V(0,.52,0).applyAxisAngle(ax,lean).add(R.torso.position),hd=new V(0,.74,-.02).applyAxisAngle(ax,lean).add(R.torso.position);
+  for(const s of [-1,1]){const sh=new V(s*.2,top.y,top.z);let gr;
+    if(act==='pound'){const ph=Math.abs(Math.sin(t*9+(s>0?0:Math.PI/2)));gr=new V(s*.27,.07+ph*.34,-.32)}
+    else if(act==='head')gr=new V(s*.15,hd.y+.07,hd.z+.03);
+    else gr=LV([s*.3,.5,.02],[s*.22,.32,-.34]);
+    const el=ik(sh,gr,.31,.31,new V(s*.8,-.2,.3).normalize());
+    seg(s<0?R.uaL:R.uaR,sh,el);seg(s<0?R.faL:R.faR,el,gr);(s<0?R.elL:R.elR).position.copy(el);(s<0?R.hdL:R.hdR).position.copy(gr)}
+  R.head.rotation.x=act==='head'?.3:L(.05,.6);R.head.rotation.y=act==='head'?Math.sin(t*11)*.4:0}
 
 // ---------- vehicles ----------
 const KINDS={
@@ -612,6 +634,7 @@ const keys={l:false,r:false,b:false};let touchSteer=0,touchBoost=false;
 let best=0;try{best=+localStorage.getItem('ssk3-best')||0}catch(e){}
 $('bestTxt').textContent=best.toLocaleString();
 function reset(){
+  mountRider();P.rotation.set(0,0,0);lean.rotation.set(0,0,0);flip.rotation.x=0;deckPivot.rotation.y=0;
   for(const c of cars)freeVehicle(c.o);cars=[];
   for(const o of obs){o.g.visible=false;opool[o.kind].push(o.g)}obs=[];
   for(const p of puds){p.g.visible=false;ppool.push(p.g)}puds=[];
@@ -728,15 +751,61 @@ function hit(what,x){
   S.hearts--;S.inv=1.8;S.shake=1.2;S.hurt=1;S.combo=0;S.vx=(S.px>x?1:-1)*7;S.slip=.7;S.slipOK=false;S.spinY=Math.PI*2*(Math.random()<.5?-1:1);
   SFX.crash();sparks(S.px,.6,S.pz-.6,60);burstSplash(S.px,S.pz,40,-S.speed*.3);addDrops(20,true);
   pop(what,'r');updHearts();
-  if(S.hearts<=0)gameOver('사고 발생!');
+  if(S.hearts<=0)gameOver('사고 발생!','crash');
 }
-function gameOver(reason){
-  if(S.dead)return;S.dead=1;mode='over';
+// ---------- death scenes ----------
+// crash: rider is thrown off over the bars, tumbles, bounces and ends face-down while the scooter skids on its side
+// flat: scooter coasts to a stop, rider steps off, slumps onto the road, pounds it, then clutches the helmet
+function startDeath(type){
+  S.spinY=0;P.rotation.y=0;S.air=false;S.onRamp=null;S.trick=null;flip.rotation.x=0;deckPivot.rotation.y=0;
+  const D=S.dth={type:type||'crash',t:0,ph:0,tilt:lean.rotation.z,sy:0,hitN:-1};
+  if(D.type==='crash'){
+    P.attach(riderG);D.rp=riderG.position.clone();D.rp.y+=S.py;S.py=0;
+    D.rv=new V(S.vx*.25+rnd(-1.2,1.2),7.2+Math.min(3,S.speed*.04),-(6+Math.min(6,S.speed*.08)));
+    D.spin=-rnd(9,12);D.roll=rnd(-.5,.5);D.side=Math.random()<.5?-1:1;D.sw=rnd(5,8)*D.side;
+    S.slow=reduce?0:.7;SFX.whoosh();setTimeout(()=>SFX.cheer(.5),250);
+  }else{
+    tone(420,1.3,'sawtooth',.05,55);pop('배터리 0%…','r');
+  }
+}
+const _dw=new V();
+function deathAnim(dt){
+  const D=S.dth;D.t+=dt;const t=D.t;flip.rotation.x=0;deckPivot.rotation.y=0;
+  if(D.type==='crash'){
+    D.tilt=damp(D.tilt,1.45*D.side,6,dt);D.sy+=D.sw*dt;D.sw*=Math.exp(-dt*1.6);lean.rotation.set(0,D.sy,D.tilt);
+    if(S.speed>3&&Math.random()<dt*40)sparks(S.px+rnd(-.3,.3),.1,S.pz+rnd(-.3,.3),5);
+    const p=D.rp,v=D.rv;v.y-=G*dt;p.addScaledVector(v,dt);
+    if(!D.down)riderG.rotation.x+=D.spin*dt;
+    if(p.y<.16){p.y=.16;
+      if(v.y<-2.5){v.y*=-.32;v.x*=.6;v.z*=.55;D.spin*=.5;SFX.land(.9);riderG.getWorldPosition(_dw);burstSplash(_dw.x,_dw.z,50,0,1.1);addDrops(8,true);S.shake=Math.max(S.shake,.6)}
+      else{v.y=0;D.down=true}}
+    if(D.down){const f=Math.exp(-dt*3.2);v.x*=f;v.z*=f;
+      const r=riderG.rotation.x,tg=Math.round((r+Math.PI/2)/(Math.PI*2))*Math.PI*2-Math.PI/2;riderG.rotation.x=damp(r,tg,6,dt);riderG.rotation.z=damp(riderG.rotation.z,D.roll,4,dt);
+      if(Math.hypot(v.x,v.z)>1&&Math.random()<dt*20){riderG.getWorldPosition(_dw);PS.emit(_dw.x,.1,_dw.z,rnd(-1,1),rnd(.5,2),rnd(-1,1),.6,.72,.85,.5)}}
+    riderG.position.copy(p);
+    if(D.down)pose(0,0,true);else{pose(.35+.25*Math.sin(t*14),.1,true)}
+    return}
+  // flat battery
+  if(D.ph===0){
+    pose(.04,0,false);R.head.rotation.x=Math.min(.55,t*.45);
+    if(S.speed<.6||t>2.4){D.ph=1;D.t1=t;S.base=0;S.vx=0;P.rotation.y=0;P.attach(riderG);riderG.rotation.set(0,0,0)}
+    return}
+  const u=t-D.t1;D.tilt=damp(D.tilt,-.22,3,dt);lean.rotation.set(0,0,D.tilt);
+  if(u<.5){const k=ease(u/.5);riderG.position.set(.62*k,RIDER_PIV+Math.sin(k*Math.PI)*.16,0);groundPose(0,u,null)}
+  else if(u<1.15){const k=ease((u-.5)/.65);riderG.position.set(.62,RIDER_PIV,0);groundPose(k,u,null);
+    if(!D.sat&&k>.92){D.sat=true;SFX.land(.6);riderG.getWorldPosition(_dw);burstSplash(_dw.x,_dw.z,30,0,.8);pop('억울해…!!','big r');
+      [392,370,349,311].forEach((f,i)=>tone(f,i<3?.32:.9,'triangle',.07,i<3?f*.97:f*.8,i*.34))}}
+  else if(u<2.4){riderG.position.set(.62,RIDER_PIV,0);groundPose(1,u,'pound');
+    const n=Math.floor(u*18/Math.PI);if(n!==D.hitN){D.hitN=n;SFX.land(.3);riderG.getWorldPosition(_dw);burstSplash(_dw.x,_dw.z-.3,10,0,.5);S.shake=Math.max(S.shake,.12)}}
+  else{riderG.position.set(.62,RIDER_PIV,0);groundPose(1,u,'head')}
+}
+function gameOver(reason,type){
+  if(S.dead)return;S.dead=1;mode='over';startDeath(type);
   const score=Math.floor(S.dist)+S.bonus,nb=score>best;
   if(nb){best=score;$('bestTxt').textContent=best.toLocaleString();try{localStorage.setItem('ssk3-best',best)}catch(e){}}
   setTimeout(()=>{showCard(`<h2>${reason}</h2><div class="big">${score.toLocaleString()}</div><p>${nb?'새 최고 기록!':'최고 기록 '+best.toLocaleString()}</p>
   <div class="stats"><div>달린 거리<b>${Math.floor(S.dist).toLocaleString()}m</b></div><div>다리 횡단<b>${S.lap}회</b></div><div>아슬아슬<b>${S.near}번</b></div><div>트릭<b>${S.tricks}번</b></div><div>날려버린 차<b>${S.wrecked}대</b></div><div>차 위 비행<b>${S.flights}번</b></div></div>
-  <button id="go" type="button">다시 달리기</button>`);$('hud').hidden=true},1500);
+  <button id="go" type="button">다시 달리기</button>`);$('hud').hidden=true},type==='flat'?5600:3000);
 }
 
 function update(dt){
@@ -748,11 +817,11 @@ function update(dt){
   const boostIn=run&&(keys.b||touchBoost)&&S.bat>3&&!S.dead;
   S.boostA=damp(S.boostA,boostIn?1:0,5,dt);
   S.superT=Math.max(0,S.superT-dt);S.superA=damp(S.superA,S.superT>0?1:0,4,dt);
-  S.base=run?Math.min(VMAX,VMIN+S.dist*.0055):S.dead?Math.max(0,S.base-40*dt):26;
+  S.base=run?Math.min(VMAX,VMIN+S.dist*.0055):S.dead?Math.max(0,S.base-(S.dth&&S.dth.type==='flat'?Math.max(12,S.base*.9):40)*dt):26;
   S.speed=S.base*(1+.35*S.boostA+.5*S.superA);
   S.ppz=S.pz;S.pz-=S.speed*dt;if(run)S.dist+=S.speed*dt;
   const zLo=S.pz,zHi=S.ppz; // swept z range the player covered this frame
-  if(run){S.bat-=dt*(.9+S.lap*.15+(boostIn?7:0));if(S.bat<=0){S.bat=0;gameOver('배터리 방전!')}}
+  if(run){S.bat-=dt*(.9+S.lap*.15+(boostIn?7:0));if(S.bat<=0){S.bat=0;gameOver('배터리 방전!','flat')}}
   // events
   if(run){
     if(S.evLeft>0){S.evLeft-=dt;if(S.evLeft<=0){S.ev=null;$('event').classList.remove('on')}}
@@ -792,7 +861,7 @@ function update(dt){
   S.lean=damp(S.lean,clamp(-S.vx*.05+S.yaw*.55,-.65,.65),sliding?6:8,dt);
   if(S.spinY){const d=S.spinY*Math.min(1,dt*3);S.spinY-=d;if(Math.abs(S.spinY)<.02)S.spinY=0;P.rotation.y+=d}else P.rotation.y=damp(P.rotation.y%(Math.PI*2),0,6,dt);
   P.position.set(S.px,S.py,S.pz);lean.rotation.z=S.lean+(S.dead?Math.min(1.4,S.t*0):0);lean.rotation.y=S.yaw;lean.rotation.x=S.onRamp?-.29:0;
-  if(S.dead){lean.rotation.z=damp(lean.rotation.z,1.3,3,dt)}
+  if(S.dth)deathAnim(dt);
   P.visible=!(S.inv>0&&!S.dead&&Math.floor(S.t*14)%2===0);
   pShadow.position.y=.04-S.py;pShadow.scale.setScalar(1/(1+S.py*.25));pShadow.material.opacity=1/(1+S.py*.4);
   if(S.inv>0)S.inv-=dt;
@@ -832,6 +901,8 @@ function update(dt){
     }else{
       // wrong-way traffic drives toward the player (+z); don't rear-end the car in front
       for(const o of cars)if(o!==c&&!o.onc&&!o.blown&&!o.chase&&o.lane===c.lane&&o.z>c.z&&o.z-c.z<(c.l+o.l)/2+8&&c.v>o.v)c.v=o.v;
+      // after a game over, oncoming cars brake to a halt before the fallen rider instead of driving through
+      if(S.dead&&Math.abs(c.x-S.px)<3.2&&S.pz-c.z>0&&S.pz-c.z<55)c.v=Math.max(0,c.v-30*dt);
       c.z+=c.v*dt;
       if(c.lcd&&c.lcd<900&&S.pz-c.z<c.lcd&&!c.blink&&c.tx==null){c.lcd=0;
         const opt=[c.lane-1,c.lane+1].filter(l=>l>=0&&l<4&&!cars.some(o=>o!==c&&!o.onc&&o.lane===l&&Math.abs(o.z-c.z)<(o.l+c.l)/2+9)&&!ramps.some(r=>r.lane===l&&r.z>c.z-10&&r.z<c.z+60));
@@ -945,6 +1016,12 @@ function updateWorld(dt){
   if(S.shake>0&&!reduce){camera.position.x+=rnd(-1,1)*S.shake*.25;camera.position.y+=rnd(-1,1)*S.shake*.2}
   camera.lookAt(S.px*.85,1+S.py*.75,S.pz-14+S.camOut*8);
   camera.rotateZ(S.lean*.35);
+  // death cam: swing round to watch the rider (crash: high from behind; flat: low from the front-right)
+  {const D=S.dth;if(D&&(D.type==='crash'||D.ph===1)){riderG.getWorldPosition(_dw);
+    if(!D.cam){D.cam=camera.position.clone();D.look=new V(S.px*.85,1,S.pz-14)}
+    const o=D.type==='crash'?[1.9,2.3,4.6]:[2.4,1.15,-3.4],k=1-Math.exp(-dt*(D.type==='crash'?2.4:1.6));
+    D.cam.lerp(new V(_dw.x+o[0],o[1],_dw.z+o[2]),k);D.look.lerp(new V(_dw.x,D.type==='crash'?.5:.45,_dw.z),1-Math.exp(-dt*5));
+    camera.position.copy(D.cam);camera.lookAt(D.look)}}
   const fov=64+(S.speed-VMIN)*.28+S.boostA*9+S.superA*8;camera.fov=damp(camera.fov,fov,4,dt);camera.updateProjectionMatrix();
   rain.position.set(camera.position.x,0,camera.position.z);
   sky.position.set(camera.position.x,0,camera.position.z);
